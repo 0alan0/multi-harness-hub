@@ -1,26 +1,26 @@
-# 主流 AI Harness 配置路径与 Schema 参考
+# Mainstream AI Harness Paths & Schema Reference
 
-不同工具的配置路径与格式会随版本演进，**动手前务必先只读扫描用户本机实际目录**，再以扫描结果为准调整映射。
+Tool paths and schemas evolve across releases. **Always run a read-only discovery scan on the user's machine first** and adapt mappings to actual detected paths.
 
-## 1. 常见 Harness 配置映射表
+## 1. Common Harness Configuration Map
 
-| 工具 | Rules（全局规则） | Skills 目录 | MCP 配置文件与格式 | 特殊注意点 |
+| Harness | Rules (Global) | Skills Directory | MCP Config Path & Schema | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| **Antigravity** | `~/.gemini/GEMINI.md` | 原生扫描 `~/.agents/skills`<br>（旧链接可能在 `~/.gemini/config/skills`） | `~/.gemini/config/mcp_config.json`<br>JSON 顶层键 `mcpServers` | MCP 工具默认懒加载（Lazy），适合挂载工具数较多的 Memory MCP；检查 `~/.gemini/config/skills` 避免与 `~/.agents/skills` 重复 |
-| **Codex** | `~/.codex/AGENTS.md` | `~/.codex/skills` | `~/.codex/config.toml`<br>TOML 节 `[mcp_servers.<name>]` | 仅替换 `[mcp_servers.*]` 节，完整保留其他配置；写前用 `tomllib.loads` 校验 |
-| **OpenCode** | `~/.config/opencode/opencode.json` 中的 `instructions`（如 `["./my-preferences.md"]`） | `~/.config/opencode/skills` | `~/.config/opencode/opencode.json`<br>JSON 顶层键 `mcp` | MCP 格式为 `{"type": "local", "command": ["cmd", "arg1"], "environment": {...}, "enabled": true}` 或 `{"type": "remote", "url": "...", "headers": {...}, "enabled": true}` |
-| **Claude Code** | `~/.claude/CLAUDE.md` | `~/.claude/skills` | `~/.claude.json`<br>JSON 顶层键 `mcpServers` | `~/.claude.json` 含登录与状态字段，务必只更新 `mcpServers` 节点 |
-| **WorkBuddy** | `~/.workbuddy/SOUL.md` | `~/.workbuddy/skills` | `~/.workbuddy/mcp.json`<br>JSON 顶层键 `mcpServers` | 另有 `buddy-skill-store/`，去重时顺手检查是否重叠 |
-| **Hermes** | `~/.hermes/SOUL.md` | `~/.hermes/skills`<br>（`config.yaml` 另有 `skills.external_dirs`） | `~/.hermes/config.yaml`<br>YAML 顶层键 `mcp_servers` | 若 `~/.hermes/skills` 已链接到中心库，需清理 `skills.external_dirs` 中重叠的外部目录，防止重复加载 |
-| **封闭桌面端**（如千问桌面端等） | 通常不开放本地文件级规则目录 | 无本地 `skills/` 目录 | 无本地 `mcp.json` | 扫描确认无本地配置文件后如实告知用户，不硬造无效路径 |
+| **Antigravity** | `~/.gemini/GEMINI.md` | Natively scans `~/.agents/skills`<br>(legacy links may exist in `~/.gemini/config/skills`) | `~/.gemini/config/mcp_config.json`<br>JSON top-level key `mcpServers` | Lazy-loads MCP tools by default, ideal for tool-rich Memory MCPs; audit `~/.gemini/config/skills` to avoid overlap with `~/.agents/skills` |
+| **Codex** | `~/.codex/AGENTS.md` | `~/.codex/skills` | `~/.codex/config.toml`<br>TOML sections `[mcp_servers.<name>]` | Replace only `[mcp_servers.*]` sections while preserving all other settings; validate with `tomllib.loads` before writing |
+| **OpenCode** | `instructions` field in `~/.config/opencode/opencode.json` (e.g., `["./my-preferences.md"]`) | `~/.config/opencode/skills` | `~/.config/opencode/opencode.json`<br>JSON top-level key `mcp` | Format: `{"type": "local", "command": ["cmd", "arg1"], "environment": {...}, "enabled": true}` or `{"type": "remote", "url": "...", "headers": {...}, "enabled": true}` |
+| **Claude Code** | `~/.claude/CLAUDE.md` | `~/.claude/skills` | `~/.claude.json`<br>JSON top-level key `mcpServers` | `~/.claude.json` stores auth and runtime state; update only the `mcpServers` key |
+| **WorkBuddy** | `~/.workbuddy/SOUL.md` | `~/.workbuddy/skills` | `~/.workbuddy/mcp.json`<br>JSON top-level key `mcpServers` | Also inspect `buddy-skill-store/` for potential duplicates |
+| **Hermes** | `~/.hermes/SOUL.md` | `~/.hermes/skills`<br>(`config.yaml` also supports `skills.external_dirs`) | `~/.hermes/config.yaml`<br>YAML top-level key `mcp_servers` | Once `~/.hermes/skills` links to the hub, remove overlapping directories from `skills.external_dirs` |
+| **Closed Desktop Apps** (e.g., proprietary desktop chat apps) | Usually no local file-based rules | No local `skills/` folder | No local `mcp.json` | Report honestly when no local config interface exists; do not fabricate dummy paths |
 
-## 2. 统一 Memory 后端选型参考
+## 2. Unified Memory Backend Comparison
 
-| 维度 | `mcp-server-memory`（官方轻量版） | `mempalace`（本地双引擎记忆宫殿） |
+| Dimension | `mcp-server-memory` (Official Lightweight) | `mempalace` (Local Dual-Engine Memory) |
 | :--- | :--- | :--- |
-| **底层存储** | 单文件纯文本 JSONL（`memory.json`） | ChromaDB（向量语义检索）+ SQLite（时序知识图谱） |
-| **检索与组织** | 仅简单子串匹配、扁平图结构 | 语义检索 + Wing/Room 分层 + 去重 + 事实失效（`kg_invalidate`）+ 日记 |
-| **多工具并发** | 全量读写覆写，多开 Harness 易互相覆盖 | 数据库级持久化，单人切换多工具安全 |
-| **适用建议** | 仅适合极轻度、单工具、追求零依赖场景 | **多 Harness 共享首选**；配合 `~/.mempalace` 链接到 `~/.ai-hub/memory/mempalace` 锁死唯一数据路径 |
+| **Storage Engine** | Single flat JSONL file (`memory.json`) | ChromaDB (semantic vector search) + SQLite (temporal knowledge graph) |
+| **Search & Structure** | Substring keyword matching only; flat entity graph | Semantic search + Wing/Room hierarchy + deduplication + fact invalidation (`kg_invalidate`) + diary |
+| **Multi-Tool Concurrency** | Full-file overwrite in memory; concurrent writes across harnesses risk data loss | Database-backed persistence; safe for single-user multi-harness workflows |
+| **Recommendation** | Suitable only for lightweight, single-tool setups | **Recommended default for multi-harness setups**; link `~/.mempalace` to `~/.ai-hub/memory/mempalace` to lock a single database path |
 
-> **关键原则**：所有工具只挂载**一个**主 Memory MCP，避免同时开启两套记忆导致 Agent 决策分裂。
+> **Key Rule**: Mount **only one** primary Memory MCP across all harnesses. Running two Memory MCPs simultaneously splits memory and confuses agents on where to read/write.

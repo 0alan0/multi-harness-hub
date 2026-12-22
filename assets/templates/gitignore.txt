@@ -1,13 +1,13 @@
-# 本地敏感密钥与备份（严禁提交到 Git）
+# Local secrets and backups (never commit to Git)
 mcp/.env
 .backups/
 
-# 本地记忆数据库二进制文件
+# Local binary memory databases (SQLite / ChromaDB)
 memory/
 
-# 如 skills/ 下包含自带独立 .git 的第三方上游技能仓库，按需在此排除
+# Exclude third-party upstream skill repos with nested .git directories as needed
 # skills/some-upstream-skill-repo/
 
-# Python 缓存
+# Python bytecode cache
 __pycache__/
 *.pyc

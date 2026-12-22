@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-全量校验技能目录下所有 SKILL.md 的 YAML Frontmatter 合法性，
-并检测同前缀重复家族（如 foo 与 foo__skillhub）。
-用法: python validate_skills.py [skills_dir]
+Validate YAML frontmatter across all top-level and nested SKILL.md files,
+and detect same-prefix duplicate skill families (e.g., foo vs foo__skillhub).
+Usage: python validate_skills.py [skills_dir]
 """
 
 import re
@@ -15,7 +15,7 @@ import yaml
 def main() -> int:
     skills_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else (Path.home() / ".ai-hub" / "skills")
     if not skills_dir.exists():
-        print(f"目录不存在: {skills_dir}")
+        print(f"Directory not found: {skills_dir}")
         return 1
 
     top_dirs = sorted(d for d in skills_dir.iterdir() if d.is_dir())
@@ -27,27 +27,27 @@ def main() -> int:
         raw = md.read_text(encoding="utf-8", errors="replace").lstrip("\ufeff")
         m = re.match(r"^---\r?\n(.*?)\r?\n---(?:\r?\n|$)", raw, re.S)
         if not m:
-            bad.append((str(md.relative_to(skills_dir)), "缺少合法的 --- YAML frontmatter ---"))
+            bad.append((str(md.relative_to(skills_dir)), "Missing valid --- YAML frontmatter ---"))
             continue
         try:
             fm = yaml.safe_load(m.group(1))
             if not isinstance(fm, dict) or not fm.get("name") or not fm.get("description"):
-                bad.append((str(md.relative_to(skills_dir)), "缺少必填字段 name 或 description"))
+                bad.append((str(md.relative_to(skills_dir)), "Missing required field: name or description"))
         except Exception as e:
-            bad.append((str(md.relative_to(skills_dir)), f"YAML 语法错误: {str(e).splitlines()[0]}"))
+            bad.append((str(md.relative_to(skills_dir)), f"YAML parse error: {str(e).splitlines()[0]}"))
 
-    print(f"校验完成：顶层技能目录 {len(top_dirs)} 个，共 {total} 个 SKILL.md，异常 {len(bad)} 个")
+    print(f"Validation complete: {len(top_dirs)} top-level dirs, {total} SKILL.md files, {len(bad)} invalid")
     for rel, reason in bad:
         print(f"  [BAD] {rel}: {reason}")
 
-    # 检查同前缀重复家族（例如 foo 与 foo__skillhub）
+    # Detect same-prefix duplicate families (e.g., foo vs foo__skillhub)
     families: dict[str, list[str]] = {}
     for d in top_dirs:
         base = d.name.split("__")[0].lower()
         families.setdefault(base, []).append(d.name)
     dups = {k: v for k, v in families.items() if len(v) > 1}
     if dups:
-        print(f"\n发现 {len(dups)} 组疑似同功能重复目录：")
+        print(f"\nDetected {len(dups)} potential duplicate skill families:")
         for base, names in sorted(dups.items()):
             print(f"  [{base}]: {names}")
 

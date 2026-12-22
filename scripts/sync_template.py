@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-跨平台多 Harness 统一同步脚本模板（复制到 ~/.ai-hub/sync.py 后按本机工具裁剪使用）
-- Skills & Memory: Windows 使用目录联接 (mklink /J)，macOS/Linux 使用符号链接 (ln -s)
-- Rules:  从 rules/GLOBAL.md (+ rules/overrides/<tool>.md) 渲染输出
-- MCP:    从 mcp/servers.json (+ mcp/.env) 局部合并到各工具配置，绝不破坏其他字段
+Cross-platform multi-harness sync script template (copy to ~/.ai-hub/sync.py and customize).
+- Skills & Memory: Windows Directory Junction (mklink /J) or POSIX Symlink (ln -s)
+- Rules:  Rendered from rules/GLOBAL.md (+ optional rules/overrides/<tool>.md)
+- MCP:    Partially merged from mcp/servers.json (+ mcp/.env) without clobbering other settings
 """
 
 import argparse
@@ -31,7 +31,7 @@ RULES_OVERRIDES = HUB / "rules" / "overrides"
 MCP_SERVERS_FILE = HUB / "mcp" / "servers.json"
 MCP_ENV_FILE = HUB / "mcp" / ".env"
 
-# 按用户本机实际安装的工具增删以下映射
+# Adjust target paths to match the harnesses installed on the machine
 SKILL_TARGETS = [
     HOME / ".agents" / "skills",
     HOME / ".codex" / "skills",
@@ -95,12 +95,12 @@ def ensure_dir_link(link_path: Path, target_path: Path, dry_run: bool) -> str:
     target_real = target_path.resolve()
     if link_path.exists() or is_link_dir(link_path):
         if is_link_dir(link_path) and Path(os.path.realpath(link_path)) == target_real:
-            return f"  [跳过] {link_path} 已指向 {target_real}"
+            return f"  [skip]   {link_path} already points to {target_real}"
         if dry_run:
-            return f"  [预览] 将替换 {link_path} -> {target_real}"
+            return f"  [dryrun] would replace {link_path} -> {target_real}"
         safe_remove_dir(link_path)
     elif dry_run:
-        return f"  [预览] 将创建链接 {link_path} -> {target_real}"
+        return f"  [dryrun] would link {link_path} -> {target_real}"
 
     link_path.parent.mkdir(parents=True, exist_ok=True)
     if IS_WINDOWS:
@@ -111,7 +111,7 @@ def ensure_dir_link(link_path: Path, target_path: Path, dry_run: bool) -> str:
         )
     else:
         os.symlink(target_real, link_path, target_is_directory=True)
-    return f"  [已链接] {link_path} -> {target_real}"
+    return f"  [linked] {link_path} -> {target_real}"
 
 
 def load_env(env_file: Path) -> dict[str, str]:
@@ -148,7 +148,7 @@ def get_servers_for_tool(all_servers: dict[str, dict], tool: str, env: dict[str,
 
 
 def sync_links(dry_run: bool) -> None:
-    print("=== 1. 同步 Skills & Memory 链接 ===")
+    print("=== 1. Syncing Skills & Memory Links ===")
     if MEMORY_SRC.exists():
         print(ensure_dir_link(HOME / ".mempalace", MEMORY_SRC, dry_run))
     for dst in SKILL_TARGETS:
@@ -157,7 +157,7 @@ def sync_links(dry_run: bool) -> None:
 
 
 def sync_rules(dry_run: bool) -> None:
-    print("\n=== 2. 同步 Rules ===")
+    print("\n=== 2. Syncing Rules ===")
     base_text = RULES_GLOBAL.read_text(encoding="utf-8").strip()
     for tool, dst in RULE_TARGETS.items():
         if not dst.parent.exists():
@@ -170,10 +170,10 @@ def sync_rules(dry_run: bool) -> None:
                 content = f"{base_text}\n\n---\n\n{extra}"
         content += "\n"
         if dry_run:
-            print(f"  [预览] {tool:11s} -> {dst} ({len(content)} chars)")
+            print(f"  [dryrun] {tool:11s} -> {dst} ({len(content)} chars)")
         else:
             dst.write_text(content, encoding="utf-8")
-            print(f"  [已同步] {tool:11s} -> {dst}")
+            print(f"  [synced] {tool:11s} -> {dst}")
 
 
 def toml_escape(s: str) -> str:
@@ -220,11 +220,11 @@ def strip_toml_mcp_sections(text: str) -> str:
 
 
 def sync_mcp(dry_run: bool) -> None:
-    print("\n=== 3. 同步 MCP 配置（局部合并） ===")
+    print("\n=== 3. Syncing MCP Configs (Partial Merge) ===")
     env = load_env(MCP_ENV_FILE)
     all_servers = json.loads(MCP_SERVERS_FILE.read_text(encoding="utf-8")).get("mcpServers", {})
 
-    # JSON mcpServers 格式的工具
+    # Harnesses using JSON top-level "mcpServers"
     json_targets = [
         ("antigravity", HOME / ".gemini" / "config" / "mcp_config.json"),
         ("workbuddy",   HOME / ".workbuddy" / "mcp.json"),
@@ -235,12 +235,12 @@ def sync_mcp(dry_run: bool) -> None:
             continue
         servers = get_servers_for_tool(all_servers, tool, env)
         if dry_run:
-            print(f"  [预览] {tool:11s} -> {path} ({len(servers)} servers)")
+            print(f"  [dryrun] {tool:11s} -> {path} ({len(servers)} servers)")
             continue
         data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
         data["mcpServers"] = servers
         path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        print(f"  [已同步] {tool:11s} -> {path} ({len(servers)} servers)")
+        print(f"  [synced] {tool:11s} -> {path} ({len(servers)} servers)")
 
     # OpenCode (opencode.json)
     oc_path = HOME / ".config" / "opencode" / "opencode.json"
@@ -259,32 +259,32 @@ def sync_mcp(dry_run: bool) -> None:
                     entry["environment"] = cfg["env"]
                 oc_mcp[name] = entry
         if dry_run:
-            print(f"  [预览] opencode    -> {oc_path} ({len(oc_mcp)} servers)")
+            print(f"  [dryrun] opencode    -> {oc_path} ({len(oc_mcp)} servers)")
         else:
             data = json.loads(oc_path.read_text(encoding="utf-8")) if oc_path.exists() else {}
             data["mcp"] = oc_mcp
             oc_path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-            print(f"  [已同步] opencode    -> {oc_path} ({len(oc_mcp)} servers)")
+            print(f"  [synced] opencode    -> {oc_path} ({len(oc_mcp)} servers)")
 
     # Codex (config.toml)
     codex_path = HOME / ".codex" / "config.toml"
     if codex_path.parent.exists():
         codex_servers = get_servers_for_tool(all_servers, "codex", env)
         if dry_run:
-            print(f"  [预览] codex       -> {codex_path} ({len(codex_servers)} servers)")
+            print(f"  [dryrun] codex       -> {codex_path} ({len(codex_servers)} servers)")
         else:
             old_text = codex_path.read_text(encoding="utf-8") if codex_path.exists() else ""
             new_text = strip_toml_mcp_sections(old_text) + render_codex_mcp_toml(codex_servers)
             tomllib.loads(new_text)
             codex_path.write_text(new_text, encoding="utf-8")
-            print(f"  [已同步] codex       -> {codex_path} ({len(codex_servers)} servers)")
+            print(f"  [synced] codex       -> {codex_path} ({len(codex_servers)} servers)")
 
     # Hermes (config.yaml)
     hermes_path = HOME / ".hermes" / "config.yaml"
     if hermes_path.parent.exists():
         hermes_servers = get_servers_for_tool(all_servers, "hermes", env)
         if dry_run:
-            print(f"  [预览] hermes      -> {hermes_path} ({len(hermes_servers)} servers)")
+            print(f"  [dryrun] hermes      -> {hermes_path} ({len(hermes_servers)} servers)")
         else:
             data = yaml.safe_load(hermes_path.read_text(encoding="utf-8")) if hermes_path.exists() else {}
             if not isinstance(data, dict):
@@ -293,17 +293,17 @@ def sync_mcp(dry_run: bool) -> None:
             dumped = yaml.safe_dump(data, allow_unicode=True, sort_keys=False, default_flow_style=False)
             yaml.safe_load(dumped)
             hermes_path.write_text(dumped, encoding="utf-8")
-            print(f"  [已同步] hermes      -> {hermes_path} ({len(hermes_servers)} servers)")
+            print(f"  [synced] hermes      -> {hermes_path} ({len(hermes_servers)} servers)")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="同步 ~/.ai-hub 统一配置到各 Harness 工具")
-    parser.add_argument("--dry-run", action="store_true", help="仅预览变更，不写入磁盘")
+    parser = argparse.ArgumentParser(description="Sync ~/.ai-hub unified configs to all harnesses")
+    parser.add_argument("--dry-run", action="store_true", help="Preview changes without modifying disk")
     args = parser.parse_args()
     sync_links(args.dry_run)
     sync_rules(args.dry_run)
     sync_mcp(args.dry_run)
-    print("\n完成！" + ("（预览模式）" if args.dry_run else ""))
+    print("\nDone!" + (" (dry-run mode)" if args.dry_run else ""))
 
 
 if __name__ == "__main__":

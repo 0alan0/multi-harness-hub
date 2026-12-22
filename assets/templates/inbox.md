@@ -1,8 +1,8 @@
-# 进化线索队列 (Evolution Inbox)
+# Evolution Signal Queue (inbox.md)
 
-> 本文件由各 Harness 工具在日常协作中自动追加记录，等待用户触发 `ai-hub-evolver` 审阅后统一提炼落盘。
+> Appended automatically by AI harnesses during daily work. Reviewed and distilled into `rules/` and `skills/` only when the user triggers `ai-hub-evolver`.
 >
-> 记录格式：
-> `- [YYYY-MM-DD] [工具名] [Rule|Skill:<名称>|NewSkill] 触发场景 → 建议调整（原因/证据）`
+> Entry format:
+> `- [YYYY-MM-DD] [harness] [Rule|Skill:<name>|NewSkill] Trigger context -> Proposed change (reason/evidence)`
 
-<!-- 待处理记录追加在下方 -->
+<!-- Pending entries below -->
