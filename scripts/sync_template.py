@@ -48,6 +48,7 @@ RULE_TARGETS = {
     "workbuddy":   HOME / ".workbuddy" / "SOUL.md",
     "hermes":      HOME / ".hermes" / "SOUL.md",
     "claude":      HOME / ".claude" / "CLAUDE.md",
+    "deepseek":    HOME / ".dsh" / "AGENTS.md",
 }
 
 
@@ -294,6 +295,61 @@ def sync_mcp(dry_run: bool) -> None:
             yaml.safe_load(dumped)
             hermes_path.write_text(dumped, encoding="utf-8")
             print(f"  [synced] hermes      -> {hermes_path} ({len(hermes_servers)} servers)")
+
+    # DeepSeek Harness (~/.dsh/profiles/desktop/cordis.patch.yml)
+    dsh_path = HOME / ".dsh" / "profiles" / "desktop" / "cordis.patch.yml"
+    if dsh_path.parent.exists():
+        dsh_raw = get_servers_for_tool(all_servers, "deepseek", env)
+        dsh_servers = {}
+        for name, cfg in dsh_raw.items():
+            if "url" in cfg:
+                entry: dict[str, Any] = {"transport": "streamable-http", "url": cfg["url"], "enabled": True}
+                if cfg.get("headers"):
+                    entry["headers"] = cfg["headers"]
+                dsh_servers[name] = entry
+            elif "command" in cfg:
+                entry = {
+                    "transport": "stdio",
+                    "command": cfg["command"],
+                    "args": [str(a) for a in cfg.get("args", [])],
+                    "enabled": True,
+                }
+                if cfg.get("env"):
+                    entry["env"] = {str(k): str(v) for k, v in cfg["env"].items()}
+                if cfg.get("cwd"):
+                    entry["cwd"] = str(cfg["cwd"])
+                if name == "mempalace":
+                    entry["toolLoading"] = "on-demand"
+                dsh_servers[name] = entry
+        if dry_run:
+            print(f"  [dryrun] deepseek    -> {dsh_path} ({len(dsh_servers)} servers)")
+        else:
+            old_text = dsh_path.read_text(encoding="utf-8") if dsh_path.exists() else ""
+            cleaned = re.sub(
+                r"\n?# >>> ai-hub mcp-manager start.*?# <<< ai-hub mcp-manager end <<<\n?",
+                "\n",
+                old_text,
+                flags=re.S,
+            ).rstrip()
+            patch_entry = [
+                {
+                    "id": "mcp-manager",
+                    "name": "@deepseek-ai/dsh-mcp-manager",
+                    "config": {"servers": dsh_servers},
+                }
+            ]
+            block = (
+                "# >>> ai-hub mcp-manager start (managed by .ai-hub/sync.py) >>>\n"
+                + yaml.safe_dump(patch_entry, allow_unicode=True, sort_keys=False, default_flow_style=False).rstrip()
+                + "\n# <<< ai-hub mcp-manager end <<<\n"
+            )
+            new_text = (cleaned + "\n" + block) if cleaned else block
+            class _CordisLoader(yaml.SafeLoader):
+                pass
+            _CordisLoader.add_constructor("tag:yaml.org,2002:js", lambda l, n: l.construct_scalar(n))
+            yaml.load(new_text, Loader=_CordisLoader)
+            dsh_path.write_text(new_text, encoding="utf-8")
+            print(f"  [synced] deepseek    -> {dsh_path} ({len(dsh_servers)} servers)")
 
 
 def main() -> None:

@@ -2,7 +2,7 @@
 
 > **One Source of Truth (`~/.ai-hub`) for all your AI coding harnesses — with cross-tool sync, deduplication, unified Memory (`mempalace`), and human-in-the-loop self-evolution.**
 
-An open-source **Agent Skill** for power users running multiple AI coding harnesses (**Antigravity, Codex, OpenCode, Claude Code, WorkBuddy, Hermes**, and similar CLI/IDE agents). It guides an AI agent to safely consolidate fragmented `Skills`, `Rules`, `MCP Servers`, `Agents`, and `Memory` into a single `~/.ai-hub` directory with a human-in-the-loop self-evolution workflow.
+An open-source **Agent Skill** for power users running multiple AI coding harnesses (**Antigravity, Codex, OpenCode, Claude Code, WorkBuddy, Hermes, DeepSeek Harness**, and similar CLI/IDE agents). It guides an AI agent to safely consolidate fragmented `Skills`, `Rules`, `MCP Servers`, `Agents`, and `Memory` into a single `~/.ai-hub` directory with a human-in-the-loop self-evolution workflow.
 
 ---
 
