@@ -297,32 +297,40 @@ def sync_mcp(dry_run: bool) -> None:
             print(f"  [synced] hermes      -> {hermes_path} ({len(hermes_servers)} servers)")
 
     # DeepSeek Harness (~/.dsh/profiles/desktop/cordis.patch.yml)
+    # Uses per-server @deepseek-ai/dsh-mcp-manager/server rows so Connectors UI lists and manages them (row schema forbids `enabled`)
     dsh_path = HOME / ".dsh" / "profiles" / "desktop" / "cordis.patch.yml"
     if dsh_path.parent.exists():
         dsh_raw = get_servers_for_tool(all_servers, "deepseek", env)
-        dsh_servers = {}
+        dsh_rows = []
         for name, cfg in dsh_raw.items():
+            row_id = "mcp-server-" + re.sub(r"[^a-zA-Z0-9_-]+", "-", name).strip("-").lower()
+            row_cfg: dict[str, Any] = {"serverName": name}
             if "url" in cfg:
-                entry: dict[str, Any] = {"transport": "streamable-http", "url": cfg["url"], "enabled": True}
+                row_cfg["transport"] = "streamable-http"
+                row_cfg["url"] = cfg["url"]
                 if cfg.get("headers"):
-                    entry["headers"] = cfg["headers"]
-                dsh_servers[name] = entry
+                    row_cfg["headers"] = cfg["headers"]
             elif "command" in cfg:
-                entry = {
-                    "transport": "stdio",
-                    "command": cfg["command"],
-                    "args": [str(a) for a in cfg.get("args", [])],
-                    "enabled": True,
-                }
+                row_cfg["transport"] = "stdio"
+                row_cfg["command"] = cfg["command"]
+                row_cfg["args"] = [str(a) for a in cfg.get("args", [])]
                 if cfg.get("env"):
-                    entry["env"] = {str(k): str(v) for k, v in cfg["env"].items()}
+                    row_cfg["env"] = {str(k): str(v) for k, v in cfg["env"].items()}
                 if cfg.get("cwd"):
-                    entry["cwd"] = str(cfg["cwd"])
+                    row_cfg["cwd"] = str(cfg["cwd"])
                 if name == "mempalace":
-                    entry["toolLoading"] = "on-demand"
-                dsh_servers[name] = entry
+                    row_cfg["toolLoading"] = "on-demand"
+            else:
+                continue
+            dsh_rows.append(
+                {
+                    "id": row_id,
+                    "name": "@deepseek-ai/dsh-mcp-manager/server",
+                    "config": row_cfg,
+                }
+            )
         if dry_run:
-            print(f"  [dryrun] deepseek    -> {dsh_path} ({len(dsh_servers)} servers)")
+            print(f"  [dryrun] deepseek    -> {dsh_path} ({len(dsh_rows)} servers)")
         else:
             old_text = dsh_path.read_text(encoding="utf-8") if dsh_path.exists() else ""
             cleaned = re.sub(
@@ -331,16 +339,9 @@ def sync_mcp(dry_run: bool) -> None:
                 old_text,
                 flags=re.S,
             ).rstrip()
-            patch_entry = [
-                {
-                    "id": "mcp-manager",
-                    "name": "@deepseek-ai/dsh-mcp-manager",
-                    "config": {"servers": dsh_servers},
-                }
-            ]
             block = (
                 "# >>> ai-hub mcp-manager start (managed by .ai-hub/sync.py) >>>\n"
-                + yaml.safe_dump(patch_entry, allow_unicode=True, sort_keys=False, default_flow_style=False).rstrip()
+                + yaml.safe_dump(dsh_rows, allow_unicode=True, sort_keys=False, default_flow_style=False).rstrip()
                 + "\n# <<< ai-hub mcp-manager end <<<\n"
             )
             new_text = (cleaned + "\n" + block) if cleaned else block
@@ -349,7 +350,7 @@ def sync_mcp(dry_run: bool) -> None:
             _CordisLoader.add_constructor("tag:yaml.org,2002:js", lambda l, n: l.construct_scalar(n))
             yaml.load(new_text, Loader=_CordisLoader)
             dsh_path.write_text(new_text, encoding="utf-8")
-            print(f"  [synced] deepseek    -> {dsh_path} ({len(dsh_servers)} servers)")
+            print(f"  [synced] deepseek    -> {dsh_path} ({len(dsh_rows)} servers)")
 
 
 def main() -> None:
