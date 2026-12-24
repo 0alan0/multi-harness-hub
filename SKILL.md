@@ -1,6 +1,6 @@
 ---
 name: multi-harness-hub
-description: "This skill should be used when users run multiple AI coding harnesses (such as Antigravity, Codex, OpenCode, Claude Code, WorkBuddy, Hermes, DeepSeek Harness, or similar CLI/IDE agents) and want to unify Skills, Rules, MCP servers, Agents, and Memory into a single source of truth (~/.ai-hub) with cross-tool sync, deduplication, and human-in-the-loop self-evolution."
+description: "This skill should be used when users run multiple AI coding harnesses (such as Antigravity, Codex, OpenCode, Claude Code, WorkBuddy, Hermes, Trae, DeepSeek Harness, or similar CLI/IDE agents) and want to unify Skills, Rules, MCP servers, Agents, and Memory into a single source of truth (~/.ai-hub) with cross-tool sync, deduplication, and human-in-the-loop self-evolution."
 ---
 
 # Multi-Harness Unified Hub (`~/.ai-hub`)

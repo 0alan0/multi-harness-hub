@@ -2,7 +2,7 @@
 
 > **One Source of Truth (`~/.ai-hub`) for all your AI coding harnesses — with cross-tool sync, deduplication, unified Memory (`mempalace`), and human-in-the-loop self-evolution.**
 
-An open-source **Agent Skill** for power users running multiple AI coding harnesses (**Antigravity, Codex, OpenCode, Claude Code, WorkBuddy, Hermes, DeepSeek Harness**, and similar CLI/IDE agents). It guides an AI agent to safely consolidate fragmented `Skills`, `Rules`, `MCP Servers`, `Agents`, and `Memory` into a single `~/.ai-hub` directory with a human-in-the-loop self-evolution workflow.
+An open-source **Agent Skill** for power users running multiple AI coding harnesses (**Antigravity, Codex, OpenCode, Claude Code, WorkBuddy, Hermes, Trae, DeepSeek Harness**, and similar CLI/IDE agents). It guides an AI agent to safely consolidate fragmented `Skills`, `Rules`, `MCP Servers`, `Agents`, and `Memory` into a single `~/.ai-hub` directory with a human-in-the-loop self-evolution workflow.
 
 ---
 
@@ -94,6 +94,7 @@ Documented in `references/troubleshooting.md` and handled directly in the bundle
 - **Strict YAML frontmatter validation**: `validate_skills.py` checks every top-level and nested `SKILL.md` for missing frontmatter, unquoted colons in `description`, or missing `name`/`description`.
 - **Hidden secondary overlap audits**: Catches duplicate loading from secondary paths (`~/.gemini/config/skills`, Hermes `skills.external_dirs`) and suffixed variants (`foo` vs `foo__skillhub`).
 - **Windows `mempalace` UTF-8 & ChromaDB fixes**: Injects `PYTHONUTF8=1` and `PYTHONIOENCODING=utf-8` to prevent stdio surrogate encoding errors on non-ASCII text, and initializes the ChromaDB `mempalace_drawers` collection.
+- **Non-destructive partial merges**: Supports `--only <tool>` targeted sync, protects Codex built-in MCPs (e.g., `node_repl`), preserves UI-added rows in DeepSeek Harness `cordis.patch.yml`, and auto-backs up before patching.
 
 ---
 
