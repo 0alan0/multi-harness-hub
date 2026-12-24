@@ -297,34 +297,43 @@ def sync_mcp(dry_run: bool) -> None:
             print(f"  [synced] hermes      -> {hermes_path} ({len(hermes_servers)} servers)")
 
     # DeepSeek Harness (~/.dsh/profiles/desktop/cordis.patch.yml)
-    # Uses per-server @deepseek-ai/dsh-mcp-manager/server rows so Connectors UI lists and manages them (row schema forbids `enabled`)
+    # New plugin rows in Cordis patch layers MUST be wrapped under `- insert:` using
+    # `@deepseek-ai/dsh-mcp-manager/server` so Connectors UI lists and manages them (row schema forbids `enabled`).
     dsh_path = HOME / ".dsh" / "profiles" / "desktop" / "cordis.patch.yml"
     if dsh_path.parent.exists():
         dsh_raw = get_servers_for_tool(all_servers, "deepseek", env)
         dsh_rows = []
-        for name, cfg in dsh_raw.items():
-            row_id = "mcp-server-" + re.sub(r"[^a-zA-Z0-9_-]+", "-", name).strip("-").lower()
-            row_cfg: dict[str, Any] = {"serverName": name}
+        used_names: set[str] = set()
+        for raw_name, cfg in dsh_raw.items():
+            clean = re.sub(r"[^A-Za-z0-9_-]", "-", str(raw_name)).strip("-")[:32] or "server"
+            base, idx = clean, 2
+            while clean in used_names:
+                suffix = f"-{idx}"
+                clean = base[: 32 - len(suffix)] + suffix
+                idx += 1
+            used_names.add(clean)
+            row_cfg: dict[str, Any] = {"serverName": clean}
             if "url" in cfg:
                 row_cfg["transport"] = "streamable-http"
                 row_cfg["url"] = cfg["url"]
                 if cfg.get("headers"):
-                    row_cfg["headers"] = cfg["headers"]
+                    row_cfg["headers"] = {str(k): str(v) for k, v in cfg["headers"].items()}
             elif "command" in cfg:
                 row_cfg["transport"] = "stdio"
                 row_cfg["command"] = cfg["command"]
-                row_cfg["args"] = [str(a) for a in cfg.get("args", [])]
+                if cfg.get("args"):
+                    row_cfg["args"] = [str(a) for a in cfg["args"]]
                 if cfg.get("env"):
                     row_cfg["env"] = {str(k): str(v) for k, v in cfg["env"].items()}
                 if cfg.get("cwd"):
                     row_cfg["cwd"] = str(cfg["cwd"])
-                if name == "mempalace":
+                if clean == "mempalace":
                     row_cfg["toolLoading"] = "on-demand"
             else:
                 continue
             dsh_rows.append(
                 {
-                    "id": row_id,
+                    "id": f"mcp-server-aihub-{clean}",
                     "name": "@deepseek-ai/dsh-mcp-manager/server",
                     "config": row_cfg,
                 }
@@ -334,17 +343,18 @@ def sync_mcp(dry_run: bool) -> None:
         else:
             old_text = dsh_path.read_text(encoding="utf-8") if dsh_path.exists() else ""
             cleaned = re.sub(
-                r"\n?# >>> ai-hub mcp-manager start.*?# <<< ai-hub mcp-manager end <<<\n?",
+                r"\n?# >>> ai-hub mcp(?:-manager)? start.*?# <<< ai-hub mcp(?:-manager)? end <<<\n?",
                 "\n",
                 old_text,
                 flags=re.S,
             ).rstrip()
+            insert_block = [{"insert": dsh_rows}] if dsh_rows else []
             block = (
-                "# >>> ai-hub mcp-manager start (managed by .ai-hub/sync.py) >>>\n"
-                + yaml.safe_dump(dsh_rows, allow_unicode=True, sort_keys=False, default_flow_style=False).rstrip()
-                + "\n# <<< ai-hub mcp-manager end <<<\n"
+                "# >>> ai-hub mcp start (managed by .ai-hub/sync.py) >>>\n"
+                + (yaml.safe_dump(insert_block, allow_unicode=True, sort_keys=False, default_flow_style=False).rstrip() + "\n" if insert_block else "")
+                + "# <<< ai-hub mcp end <<<\n"
             )
-            new_text = (cleaned + "\n" + block) if cleaned else block
+            new_text = (cleaned + "\n\n" + block) if cleaned else block
             class _CordisLoader(yaml.SafeLoader):
                 pass
             _CordisLoader.add_constructor("tag:yaml.org,2002:js", lambda l, n: l.construct_scalar(n))
